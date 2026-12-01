@@ -1481,82 +1481,50 @@
 
     const DEFAULT_DB = {
       currentUser: null,
-      customers: [
-        { code: 'CUST-101', name: 'محلات النجم للملابس', responsible: 'أحمد حسن', phone: '01011223344', address: 'القاهرة - العتبة' },
-        { code: 'CUST-102', name: 'بوتيك رويال مان', responsible: 'محمد سمير', phone: '01122334455', address: 'الجيزة - فيصل' },
-        { code: 'CUST-103', name: 'شركة الأناقة العصرية', responsible: 'محمود عادل', phone: '01233445566', address: 'الإسكندرية - المنشية' }
-      ],
-      customerTransactions: [
-        { date: '2025-01-05', customer: 'محلات النجم للملابس', responsible: 'أحمد حسن', model: 'TM-101', qty: 100, price: 350, status: 'بيع', payment: 0, ret: 0, invoice: 35000, notes: 'تسليم طلبية أولى' },
-        { date: '2025-01-10', customer: 'محلات النجم للملابس', responsible: 'أحمد حسن', model: '', qty: 0, price: 0, status: 'دفعة', payment: 15000, ret: 0, invoice: 0, notes: 'دفعة نقدية' },
-        { date: '2025-01-12', customer: 'بوتيك رويال مان', responsible: 'محمد سمير', model: 'TM-102', qty: 80, price: 420, status: 'بيع', payment: 0, ret: 0, invoice: 33600, notes: 'شحنة فرع فيصل' },
-        { date: '2025-01-15', customer: 'بوتيك رويال مان', responsible: 'محمد سمير', model: 'TM-102', qty: 5, price: 420, status: 'مرتجع', payment: 0, ret: 2100, invoice: 0, notes: 'مرتجع مقاسات' }
-      ],
-      fabricSuppliers: [
-        { date: '2025-01-02', supplier: 'شركة النيل للغزل والنسيج', statement: 'قماش جبردين تركي قطن 100%', meters: 500, list: 110, final: 100, discount: 1000, paid: 35000 }
-      ],
-      dyeSuppliers: [
-        { date: '2025-01-04', supplier: 'مصبغة الإخلاص الحديثة', statement: 'صباغة ثياب جبردين', black: 150, navy: 120, other: 130, price: 18, paid: 5000 }
-      ],
-      accSuppliers: [
-        { date: '2025-01-03', supplier: 'شركة الأهرام للأزرار', statement: 'أزرار قميص ليزر مقاس 18', qty: 10000, price: 0.45, paid: 3000 }
-      ],
-      models: [
-        { code: 'TM-101', name: 'بنطلون جبردين كلاسيك', fabric: 'جبردين تركي 100%', costFabric: 85, costDye: 12, costIron: 6, costMfg: 45, costCut: 8, costFactory: 15, costWorkers: 10, costWaste: 5, costExtra: 4, colors: 'أسود / كحلي / زيتي', salePrice: 350, media: [] },
-        { code: 'TM-102', name: 'جاكيت بامب شتوي كابتونيه', fabric: 'قطيفة مضلع + بطانة', costFabric: 120, costDye: 15, costIron: 10, costMfg: 75, costCut: 12, costFactory: 20, costWorkers: 15, costWaste: 8, costExtra: 5, colors: 'أسود / رمادي / كحلي', salePrice: 420, media: [] }
-      ],
-      cuttingOrders: [
-        { date: '2025-01-03', fabric: 'جبردين تركي', meters: 250, color: 'أسود', model: 'TM-101', pieces: 170, tailor: 'الأسطى حسن كمال', status: 'تم التحويل للتصنيع' }
-      ],
-      manufacturingOrders: [
-        { date: '2025-01-05', tailor: 'الأسطى رمضان إبراهيم', model: 'TM-101', color: 'أسود', qty: 170, rate: 45, paid: 5000, status: 'تم الانتهاء', notes: 'جودة ممتازة' },
-        { date: '2025-01-18', tailor: 'الأسطى طارق فتحي', model: 'TM-102', color: 'كحلي', qty: 110, rate: 75, paid: 4000, status: 'جاري التصنيع', notes: 'تجميع وتشطيب' }
-      ],
-      ironingOrders: [
-        { date: '2025-01-07', model: 'TM-101', color: 'أسود', qty: 170, rate: 6, mode: 'مكوة+لزق', status: 'تم الانتهاء', notes: 'تعبئة وتغليف' }
-      ],
-      workers: [
-        { name: 'أحمد كمال السيد', schedule: 'الإثنين - السبت (8ص : 5م)', salary: 1800, attendance: 6, absence: 0, halfDay: 0, expenses: 200, status: 'معلق' },
-        { name: 'محمود عبد الرازق', schedule: 'الإثنين - السبت (8ص : 5م)', salary: 1500, attendance: 5, absence: 1, halfDay: 0, expenses: 150, status: 'معلق' }
-      ],
-      archiveRecords: [
-        { date: '2025-01-04', dept: 'عمال', name: 'سامح عادل يوسف', due: 1100, paid: 1000, carried: 100, actionType: 'قبض وتحويل' }
-      ],
-      inventoryItems: [
-        { model: 'TM-101', name: 'بنطلون جبردين كلاسيك', color: 'أسود', baseQty: 250, salePrice: 350 },
-        { model: 'TM-102', name: 'جاكيت بامب شتوي كابتونيه', color: 'كحلي', baseQty: 150, salePrice: 420 }
-      ],
+      customers: [],
+      customerTransactions: [],
+      fabricSuppliers: [],
+      dyeSuppliers: [],
+      accSuppliers: [],
+      models: [],
+      cuttingOrders: [],
+      manufacturingOrders: [],
+      ironingOrders: [],
+      workers: [],
+      archiveRecords: [],
+      inventoryItems: [],
       annualData: [
-        { month: 'يناير', sales: 185000, returns: 4500, materials: 95000, wages: 32000, other: 8500 },
-        { month: 'فبراير', sales: 210000, returns: 3200, materials: 105000, wages: 35000, other: 9000 },
-        { month: 'مارس', sales: 260000, returns: 5000, materials: 130000, wages: 40000, other: 11000 },
-        { month: 'أبريل', sales: 290000, returns: 6100, materials: 145000, wages: 45000, other: 12500 },
-        { month: 'مايو', sales: 240000, returns: 4800, materials: 120000, wages: 38000, other: 10000 },
-        { month: 'يونيو', sales: 275000, returns: 5200, materials: 135000, wages: 42000, other: 11500 },
-        { month: 'يوليو', sales: 220000, returns: 3900, materials: 110000, wages: 36000, other: 9500 },
-        { month: 'أغسطس', sales: 250000, returns: 4100, materials: 125000, wages: 39000, other: 10500 },
-        { month: 'سبتمبر', sales: 310000, returns: 6500, materials: 155000, wages: 48000, other: 13000 },
-        { month: 'أكتوبر', sales: 340000, returns: 7200, materials: 170000, wages: 52000, other: 14000 },
-        { month: 'نوفمبر', sales: 380000, returns: 8000, materials: 190000, wages: 58000, other: 16000 },
-        { month: 'ديسمبر', sales: 420000, returns: 9000, materials: 210000, wages: 64000, other: 18000 }
+        { month: 'يناير', sales: 0, returns: 0, materials: 0, wages: 0, other: 0 },
+        { month: 'فبراير', sales: 0, returns: 0, materials: 0, wages: 0, other: 0 },
+        { month: 'مارس', sales: 0, returns: 0, materials: 0, wages: 0, other: 0 },
+        { month: 'أبريل', sales: 0, returns: 0, materials: 0, wages: 0, other: 0 },
+        { month: 'مايو', sales: 0, returns: 0, materials: 0, wages: 0, other: 0 },
+        { month: 'يونيو', sales: 0, returns: 0, materials: 0, wages: 0, other: 0 },
+        { month: 'يوليو', sales: 0, returns: 0, materials: 0, wages: 0, other: 0 },
+        { month: 'أغسطس', sales: 0, returns: 0, materials: 0, wages: 0, other: 0 },
+        { month: 'سبتمبر', sales: 0, returns: 0, materials: 0, wages: 0, other: 0 },
+        { month: 'أكتوبر', sales: 0, returns: 0, materials: 0, wages: 0, other: 0 },
+        { month: 'نوفمبر', sales: 0, returns: 0, materials: 0, wages: 0, other: 0 },
+        { month: 'ديسمبر', sales: 0, returns: 0, materials: 0, wages: 0, other: 0 }
       ],
       accounts: [
-        { username: 'gorge', password: '28122004', role: 'مدير عام', permissions: 'all' },
-        { username: 'account_mgr', password: '123456', role: 'أكونت مانجير', permissions: 'customers,suppliers,inventory,analytics' },
-        { username: 'ops_user', password: '112233', role: 'صلاحيات تشغيل', permissions: 'cutting,manufacturing,ironing,inventory' }
+        { username: 'gorge', password: '28122004', role: 'مدير عام', permissions: 'all' }
       ]
     };
 
+    try {
+      localStorage.removeItem('trendman_full_erp_state');
+      sessionStorage.removeItem('trendman_full_erp_state');
+    } catch (e) {}
+
     let db = JSON.parse(JSON.stringify(DEFAULT_DB));
-    const savedState = localStorage.getItem('trendman_full_erp_state');
-    if (savedState) {
-      try {
-        db = { ...db, ...JSON.parse(savedState) };
-      } catch (err) {}
-    }
 
     function persistState() {
-      localStorage.setItem('trendman_full_erp_state', JSON.stringify(db));
+      // لا يتم تخزين أي بيانات على المتصفح أو الموقع؛ الاعتماد بالكامل على الذاكرة الحالية و Google Sheets
+      try {
+        localStorage.removeItem('trendman_full_erp_state');
+        sessionStorage.removeItem('trendman_full_erp_state');
+      } catch (e) {}
     }
 
     function notify(message) {

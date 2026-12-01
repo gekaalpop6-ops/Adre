@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes" />
   <title>TREND MAN ERP - نظام إدارة مصنع الملابس الجاهزة المتكامل</title>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -684,19 +684,85 @@
       }
     }
 
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      z-index: 350;
+    }
+    .sidebar-backdrop.show {
+      display: block;
+    }
+
     @media (max-width: 920px) {
       .sidebar {
         transform: translateX(100%);
+        width: min(82vw, 290px);
+        box-shadow: -10px 0 30px rgba(0, 0, 0, 0.75);
       }
       .sidebar.open {
         transform: translateX(0);
       }
       .workspace {
         margin-right: 0;
-        padding: 14px 14px 32px;
+        padding: 10px 10px 36px;
+        max-width: 100vw;
       }
       .mobile-menu-btn {
         display: inline-flex;
+      }
+      .topbar {
+        padding: 10px 12px;
+        margin-bottom: 14px;
+        border-radius: var(--radius-md);
+      }
+      .panel {
+        padding: 13px;
+        margin-bottom: 14px;
+        border-radius: var(--radius-md);
+      }
+      .panel-title {
+        font-size: 14.5px;
+      }
+      .grid-2, .grid-3, .grid-4 {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      .form-control {
+        font-size: 14px;
+        padding: 9px 11px;
+        min-height: 40px;
+      }
+      .btn {
+        min-height: 36px;
+      }
+      .btn-sm {
+        min-height: 32px;
+        padding: 5px 8px;
+        font-size: 11px;
+      }
+      thead th {
+        padding: 9px 7px;
+        font-size: 11.5px;
+      }
+      tbody td {
+        padding: 8px 6px;
+        font-size: 11.5px;
+      }
+      .modal-dialog {
+        padding: 14px;
+        max-height: 92vh;
+        border-radius: var(--radius-lg);
+      }
+      #toastContainer {
+        left: 10px;
+        right: 10px;
+        bottom: 12px;
+      }
+      .toast-msg {
+        font-size: 12px;
+        padding: 10px 12px;
       }
     }
   </style>
@@ -766,6 +832,7 @@
         <button class="btn btn-danger btn-block" onclick="logoutSystem()">تسجيل خروج</button>
       </div>
     </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
 
     <!-- Main Workspace -->
     <div class="workspace">
@@ -1523,43 +1590,115 @@
       return null;
     }
 
-    async function pullFromGoogleSheets() {
-      notify('جاري مزامنة البيانات مع Google Sheets...');
+    async function pullFromGoogleSheets(silent = false) {
+      if (!silent) notify('جاري مزامنة البيانات مع Google Sheets...');
       try {
-        const res = await fetch(GOOGLE_APPS_SCRIPT_URL + '?action=getAllData');
+        const res = await fetch(GOOGLE_APPS_SCRIPT_URL + '?action=getAllData&_t=' + Date.now(), {
+          cache: 'no-store'
+        });
         const json = await res.json();
         if (json && json.ok && json.data) {
           const d = json.data;
-          if (d['العملاء'] && d['العملاء'].length) {
+          if (Array.isArray(d['العملاء']) && d['العملاء'].length) {
             db.customers = d['العملاء'].map(r => ({
-              code: r['كود العميل'],
-              name: r['اسم العميل'],
+              code: r['كود العميل'] || '',
+              name: r['اسم العميل'] || '',
               responsible: r['المسؤول'] || '',
-              phone: r['رقم الموبايل'],
-              address: r['العنوان']
-            }));
+              phone: r['رقم الموبايل'] || '',
+              address: r['العنوان'] || ''
+            })).filter(x => x.name);
           }
-          if (d['حركات_العملاء'] && d['حركات_العملاء'].length) {
+          if (Array.isArray(d['حركات_العملاء']) && d['حركات_العملاء'].length) {
             db.customerTransactions = d['حركات_العملاء'].map(r => ({
               date: normalizeSmartDate(r['التاريخ'] || ''),
-              customer: r['اسم العميل'],
-              model: r['رقم الموديل'],
+              customer: r['اسم العميل'] || '',
+              responsible: r['المسؤول'] || '',
+              model: r['رقم الموديل'] || '',
               qty: Number(r['العدد'] || 0),
               price: Number(r['السعر'] || 0),
-              status: r['الحالة (بيع/مرتجع/دفعة)'],
+              status: r['الحالة (بيع/مرتجع/دفعة)'] || 'بيع',
               payment: Number(r['دفعة'] || 0),
               ret: Number(r['مرتجع'] || 0),
               invoice: Number(r['فاتورة'] || 0),
               notes: r['ملاحظات'] || ''
-            }));
+            })).filter(x => x.customer);
           }
+          if (Array.isArray(d['موردين_قماش']) && d['موردين_قماش'].length) {
+            db.fabricSuppliers = d['موردين_قماش'].map(r => ({
+              date: normalizeSmartDate(r['التاريخ'] || ''),
+              supplier: r['اسم المورد'] || '',
+              statement: r['البيان'] || '',
+              meters: Number(r['المتر'] || 0),
+              list: Number(r['قائمة'] || 0),
+              final: Number(r['السعر النهائي'] || 0),
+              discount: Number(r['الخصم'] || 0),
+              paid: Number(r['الدفعات'] || 0)
+            })).filter(x => x.supplier);
+          }
+          if (Array.isArray(d['موردين_مصبغة']) && d['موردين_مصبغة'].length) {
+            db.dyeSuppliers = d['موردين_مصبغة'].map(r => ({
+              date: normalizeSmartDate(r['التاريخ'] || ''),
+              supplier: r['اسم المورد'] || '',
+              statement: r['البيان'] || '',
+              black: Number(r['عدد أسود'] || 0),
+              navy: Number(r['عدد كحلي'] || 0),
+              other: Number(r['ألوان أخرى'] || 0),
+              price: Number(r['السعر'] || 0),
+              paid: Number(r['الدفعات'] || 0)
+            })).filter(x => x.supplier);
+          }
+          if (Array.isArray(d['موردين_مستلزمات']) && d['موردين_مستلزمات'].length) {
+            db.accSuppliers = d['موردين_مستلزمات'].map(r => ({
+              date: normalizeSmartDate(r['التاريخ'] || ''),
+              supplier: r['اسم المورد'] || '',
+              statement: r['البيان'] || '',
+              qty: Number(r['العدد'] || 0),
+              price: Number(r['السعر'] || 0),
+              paid: Number(r['الدفعات'] || 0)
+            })).filter(x => x.supplier);
+          }
+          if (Array.isArray(d['الموديلات']) && d['الموديلات'].length) {
+            db.models = d['الموديلات'].map(r => ({
+              code: r['رقم الموديل'] || '',
+              name: r['اسم الموديل'] || '',
+              fabric: r['الخامة'] || '',
+              costFabric: Number(r['تكلفة قماش'] || 0),
+              costDye: Number(r['مصبغة'] || 0),
+              costIron: Number(r['مكوة'] || 0),
+              costMfg: Number(r['تصنيع'] || 0),
+              costCut: Number(r['قص'] || 0),
+              costFactory: Number(r['مصنع'] || 0),
+              costWorkers: Number(r['عمال'] || 0),
+              costWaste: Number(r['هالك'] || 0),
+              costExtra: Number(r['إضافة أخرى'] || 0),
+              colors: r['الألوان المتاحة'] || '',
+              salePrice: Number(r['سعر البيع'] || 0),
+              media: []
+            })).filter(x => x.code);
+          }
+          if (Array.isArray(d['المستخدمين_والصلاحيات']) && d['المستخدمين_والصلاحيات'].length) {
+            const pulledAccounts = d['المستخدمين_والصلاحيات'].map(r => ({
+              username: String(r['اسم المستخدم'] || '').trim(),
+              password: String(r['كلمة المرور'] || '').trim(),
+              role: String(r['الدور'] || 'مستخدم').trim(),
+              permissions: String(r['الصلاحيات'] || 'all').trim()
+            })).filter(a => a.username && a.password);
+            if (pulledAccounts.length) {
+              db.accounts = pulledAccounts;
+            }
+          }
+
+          const badge = document.getElementById('cloudStatusBadge');
+          if (badge) badge.textContent = '● متزامن مع Google Sheets';
           persistState();
           renderAllSections();
-          notify('تمت المزامنة مع Google Sheets بنجاح ✅');
+          if (!silent) notify('تمت المزامنة مع Google Sheets بنجاح ✅');
+          return true;
         }
       } catch (err) {
-        notify('تم العمل بالبيانات المحلية (تحقق من الاتصال بالشيت)');
+        if (!silent) notify('تم العمل بالبيانات المحلية (تحقق من الاتصال بالشيت)');
       }
+      return false;
     }
 
     /* ==================== AUTH & NAVIGATION ==================== */
@@ -1579,6 +1718,7 @@
       applyRolePermissions();
       initializeDefaultDates();
       renderAllSections();
+      pullFromGoogleSheets(true);
       notify(`مرحباً بك يا ${matched.username}`);
     }
 
@@ -1616,7 +1756,9 @@
         titleEl.textContent = linkEl.textContent.trim();
       }
       const sb = document.getElementById('appSidebar');
+      const bd = document.getElementById('sidebarBackdrop');
       if (sb) sb.classList.remove('open');
+      if (bd) bd.classList.remove('show');
       if (viewName === 'analytics') {
         setTimeout(drawAnnualChart, 50);
       }
@@ -1624,7 +1766,11 @@
 
     function toggleSidebar() {
       const sb = document.getElementById('appSidebar');
-      if (sb) sb.classList.toggle('open');
+      const bd = document.getElementById('sidebarBackdrop');
+      if (sb) {
+        const isOpen = sb.classList.toggle('open');
+        if (bd) bd.classList.toggle('show', isOpen);
+      }
     }
 
     function openAppModal(heading, bodyHtml) {
@@ -3176,6 +3322,7 @@
         document.getElementById('appShell').style.display = 'block';
         document.getElementById('currentUserBadge').textContent = `${db.currentUser.username} - ${db.currentUser.role}`;
         applyRolePermissions();
+        pullFromGoogleSheets(true);
       }
       renderAllSections();
     });

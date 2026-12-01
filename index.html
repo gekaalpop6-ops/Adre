@@ -1590,6 +1590,164 @@
       return null;
     }
 
+    
+    function buildSheetSnapshot(sheetName) {
+      if (sheetName === 'العملاء') {
+        return db.customers.map(c => ({
+          'كود العميل': c.code,
+          'اسم العميل': c.name,
+          'المسؤول': c.responsible || '',
+          'رقم الموبايل': c.phone || '',
+          'العنوان': c.address || ''
+        }));
+      }
+      if (sheetName === 'حركات_العملاء') {
+        return db.customerTransactions.map(t => {
+          const total = Number(t.invoice || 0) - Number(t.ret || 0) - Number(t.payment || 0);
+          return {
+            'التاريخ': normalizeSmartDate(t.date),
+            'اسم العميل': t.customer,
+            'المسؤول': t.responsible || '',
+            'رقم الموديل': t.model || '',
+            'العدد': Number(t.qty || 0),
+            'السعر': Number(t.price || 0),
+            'الحالة (بيع/مرتجع/دفعة)': t.status || '',
+            'دفعة': Number(t.payment || 0),
+            'مرتجع': Number(t.ret || 0),
+            'فاتورة': Number(t.invoice || 0),
+            'الإجمالي': total,
+            'ملاحظات': t.notes || ''
+          };
+        });
+      }
+      if (sheetName === 'موردين_قماش') {
+        return db.fabricSuppliers.map(r => {
+          const total = Number(r.meters || 0) * Number(r.final || 0);
+          const vat = total * 0.14;
+          const afterVat = total + vat;
+          const bal = afterVat - Number(r.discount || 0) - Number(r.paid || 0);
+          return {
+            'التاريخ': normalizeSmartDate(r.date),
+            'اسم المورد': r.supplier,
+            'البيان': r.statement || '',
+            'المتر': Number(r.meters || 0),
+            'قائمة': Number(r.list || 0),
+            'السعر النهائي': Number(r.final || 0),
+            'الإجمالي': total,
+            'الصافي': total,
+            'ض.ق.م 14%': vat,
+            'الإجمالي بعد الضريبة': afterVat,
+            'الخصم': Number(r.discount || 0),
+            'الدفعات': Number(r.paid || 0),
+            'الرصيد': bal
+          };
+        });
+      }
+      if (sheetName === 'موردين_مصبغة') {
+        return db.dyeSuppliers.map(r => {
+          const totalCount = Number(r.black || 0) + Number(r.navy || 0) + Number(r.other || 0);
+          const totalAmt = totalCount * Number(r.price || 0);
+          return {
+            'التاريخ': normalizeSmartDate(r.date),
+            'اسم المورد': r.supplier,
+            'البيان': r.statement || '',
+            'عدد أسود': Number(r.black || 0),
+            'عدد كحلي': Number(r.navy || 0),
+            'ألوان أخرى': Number(r.other || 0),
+            'إجمالي العدد': totalCount,
+            'السعر': Number(r.price || 0),
+            'الإجمالي': totalAmt,
+            'الدفعات': Number(r.paid || 0),
+            'الرصيد': totalAmt - Number(r.paid || 0)
+          };
+        });
+      }
+      if (sheetName === 'موردين_مستلزمات') {
+        return db.accSuppliers.map(r => {
+          const total = Number(r.qty || 0) * Number(r.price || 0);
+          return {
+            'التاريخ': normalizeSmartDate(r.date),
+            'اسم المورد': r.supplier,
+            'البيان': r.statement || '',
+            'العدد': Number(r.qty || 0),
+            'السعر': Number(r.price || 0),
+            'الإجمالي': total,
+            'الدفعات': Number(r.paid || 0),
+            'الرصيد النهائي': total - Number(r.paid || 0)
+          };
+        });
+      }
+      if (sheetName === 'الموديلات') {
+        return db.models.map(m => {
+          const totalCost = Number(m.costFabric || 0) + Number(m.costDye || 0) + Number(m.costIron || 0) +
+            Number(m.costMfg || 0) + Number(m.costCut || 0) + Number(m.costFactory || 0) +
+            Number(m.costWorkers || 0) + Number(m.costWaste || 0) + Number(m.costExtra || 0);
+          return {
+            'رقم الموديل': m.code,
+            'اسم الموديل': m.name,
+            'الخامة': m.fabric || '',
+            'تكلفة قماش': Number(m.costFabric || 0),
+            'مصبغة': Number(m.costDye || 0),
+            'مكوة': Number(m.costIron || 0),
+            'تصنيع': Number(m.costMfg || 0),
+            'قص': Number(m.costCut || 0),
+            'مصنع': Number(m.costFactory || 0),
+            'عمال': Number(m.costWorkers || 0),
+            'هالك': Number(m.costWaste || 0),
+            'إضافة أخرى': Number(m.costExtra || 0),
+            'إجمالي التكلفة': totalCost,
+            'الألوان المتاحة': m.colors || '',
+            'سعر البيع': Number(m.salePrice || 0),
+            'هامش الربح': Number(m.salePrice || 0) - totalCost
+          };
+        });
+      }
+      if (sheetName === 'المستخدمين_والصلاحيات') {
+        return db.accounts.map(a => ({
+          'اسم المستخدم': a.username,
+          'كلمة المرور': a.password,
+          'الدور': a.role,
+          'الصلاحيات': a.permissions
+        }));
+      }
+      return [];
+    }
+
+    function syncSheetMutation(sheetName, operation, index = null, rowData = null) {
+      const rows = buildSheetSnapshot(sheetName);
+      return syncActionToSheet('mutateSheet', {
+        sheet: sheetName,
+        operation,
+        index,
+        row: rowData,
+        rows
+      });
+    }
+
+    function deleteGenericRow(arrayKey, sheetName, index, confirmMsg, doneMsg) {
+      if (!confirm(confirmMsg || 'هل تريد حذف هذا السجل؟')) return;
+      const deletedItem = db[arrayKey][index];
+      db[arrayKey].splice(index, 1);
+      persistState();
+      renderAllSections();
+      if (sheetName) {
+        syncSheetMutation(sheetName, 'delete', index, deletedItem);
+      }
+      notify(doneMsg || 'تم حذف السجل وتحديث قاعدة البيانات');
+    }
+
+    let autoSyncTimerId = null;
+    function startAutoSyncEveryMinute() {
+      if (autoSyncTimerId) clearInterval(autoSyncTimerId);
+      autoSyncTimerId = setInterval(() => {
+        if (!db.currentUser) return;
+        const modalOpen = document.getElementById('appModal')?.classList.contains('show');
+        const activeTag = document.activeElement ? document.activeElement.tagName : '';
+        if (modalOpen || activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+        pullFromGoogleSheets(true);
+      }, 60000);
+    }
+
     async function pullFromGoogleSheets(silent = false) {
       if (!silent) notify('جاري مزامنة البيانات مع Google Sheets...');
       try {
@@ -1719,6 +1877,7 @@
       initializeDefaultDates();
       renderAllSections();
       pullFromGoogleSheets(true);
+      startAutoSyncEveryMinute();
       notify(`مرحباً بك يا ${matched.username}`);
     }
 
@@ -2103,6 +2262,7 @@
       }
       if (index !== null) {
         db.customers[index] = payload;
+        syncSheetMutation('العملاء', 'update', index, payload);
       } else {
         db.customers.push(payload);
         syncActionToSheet('addRow', {
@@ -2123,11 +2283,7 @@
     }
 
     function deleteCustomerRow(index) {
-      if (!confirm('هل تريد حذف هذا العميل؟')) return;
-      db.customers.splice(index, 1);
-      persistState();
-      renderCustomersSection();
-      notify('تم حذف العميل');
+      deleteGenericRow('customers', 'العملاء', index, 'هل تريد حذف هذا العميل؟', 'تم حذف العميل');
     }
 
     function saveCustomerTransaction() {
@@ -2187,10 +2343,7 @@
     }
 
     function deleteCustomerTransaction(idx) {
-      if (!confirm('حذف هذه الحركة؟')) return;
-      db.customerTransactions.splice(idx, 1);
-      persistState();
-      renderAllSections();
+      deleteGenericRow('customerTransactions', 'حركات_العملاء', idx, 'حذف هذه الحركة؟', 'تم حذف الحركة');
     }
 
     function showCustomerStatement(customerName) {
@@ -2474,7 +2627,7 @@
             <td>${formatMoney(r.discount)}</td>
             <td>${formatMoney(r.paid)}</td>
             <td><strong style="color:var(--gold)">${formatMoney(bal)}</strong></td>
-            <td><button class="btn btn-info btn-sm" onclick="openEditFabricModal(${i})">تعديل</button> <button class="btn btn-danger btn-sm" onclick="db.fabricSuppliers.splice(${i},1); persistState(); renderSuppliersSection();">حذف</button></td>
+            <td><button class="btn btn-info btn-sm" onclick="openEditFabricModal(${i})">تعديل</button> <button class="btn btn-danger btn-sm" onclick="deleteGenericRow('fabricSuppliers', 'موردين_قماش', ${i}, 'هل تريد حذف حركة القماش؟', 'تم حذف حركة القماش')">حذف</button></td>
           </tr>
         `;
       }).join('');
@@ -2495,7 +2648,7 @@
             <td>${formatMoney(totalAmt)}</td>
             <td>${formatMoney(r.paid)}</td>
             <td><strong style="color:var(--gold)">${formatMoney(totalAmt - r.paid)}</strong></td>
-            <td><button class="btn btn-danger btn-sm" onclick="db.dyeSuppliers.splice(${i},1); persistState(); renderSuppliersSection();">حذف</button></td>
+            <td><button class="btn btn-danger btn-sm" onclick="deleteGenericRow('dyeSuppliers', 'موردين_مصبغة', ${i}, 'هل تريد حذف حركة المصبغة؟', 'تم حذف حركة المصبغة')">حذف</button></td>
           </tr>
         `;
       }).join('');
@@ -2512,7 +2665,7 @@
             <td>${formatMoney(total)}</td>
             <td>${formatMoney(r.paid)}</td>
             <td><strong style="color:var(--gold)">${formatMoney(total - r.paid)}</strong></td>
-            <td><button class="btn btn-danger btn-sm" onclick="db.accSuppliers.splice(${i},1); persistState(); renderSuppliersSection();">حذف</button></td>
+            <td><button class="btn btn-danger btn-sm" onclick="deleteGenericRow('accSuppliers', 'موردين_مستلزمات', ${i}, 'هل تريد حذف حركة المستلزمات؟', 'تم حذف حركة المستلزمات')">حذف</button></td>
           </tr>
         `;
       }).join('');
@@ -2621,7 +2774,7 @@
             <td>${m.colors}</td>
             <td>${formatMoney(m.salePrice)}</td>
             <td><strong style="color:var(--success)">${formatMoney(margin)}</strong></td>
-            <td><button class="btn btn-info btn-sm" onclick="openEditModelModal(${i})">تعديل</button> <button class="btn btn-danger btn-sm" onclick="db.models.splice(${i},1); persistState(); renderAllSections();">حذف</button></td>
+            <td><button class="btn btn-info btn-sm" onclick="openEditModelModal(${i})">تعديل</button> <button class="btn btn-danger btn-sm" onclick="deleteGenericRow('models', 'الموديلات', ${i}, 'هل تريد حذف هذا الموديل؟', 'تم حذف الموديل')">حذف</button></td>
           </tr>
         `;
       }).join('');
@@ -2694,7 +2847,7 @@
             <td>${pieceMeters} م</td>
             <td><strong>${c.tailor || '-'}</strong></td>
             <td><span class="badge ${c.tailor ? 'badge-success' : 'badge-warning'}">${c.status}</span></td>
-            <td><button class="btn btn-danger btn-sm" onclick="db.cuttingOrders.splice(${i},1); persistState(); renderCuttingSection();">حذف</button></td>
+            <td><button class="btn btn-danger btn-sm" onclick="deleteGenericRow('cuttingOrders', null, ${i}, 'هل تريد حذف أمر القص؟', 'تم حذف أمر القص')">حذف</button></td>
           </tr>
         `;
       }).join('');
@@ -2981,7 +3134,7 @@
             <td><strong>${formatMoney(remaining * item.salePrice)}</strong></td>
             <td>
               <button class="btn btn-gold btn-sm" onclick="showModelMovementDetails('${item.model}')">تفصيل</button>
-              <button class="btn btn-danger btn-sm" onclick="db.inventoryItems.splice(${idx},1); persistState(); renderInventorySection();">حذف</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteGenericRow('inventoryItems', null, ${idx}, 'هل تريد حذف هذا الصنف من المخزون؟', 'تم حذف الصنف من المخزون')">حذف</button>
             </td>
           </tr>
         `;
@@ -3197,6 +3350,7 @@
         paid: Number(document.getElementById('efPaid').value || 0)
       };
       persistState();
+      syncSheetMutation('موردين_قماش', 'update', idx, db.fabricSuppliers[idx]);
       renderSuppliersSection();
       closeAppModal();
       notify('تم تحديث حركة القماش');
@@ -3245,6 +3399,7 @@
         media: existingMedia
       };
       persistState();
+      syncSheetMutation('الموديلات', 'update', idx, db.models[idx]);
       renderAllSections();
       closeAppModal();
       notify('تم تحديث بيانات الموديل');
@@ -3323,6 +3478,7 @@
         document.getElementById('currentUserBadge').textContent = `${db.currentUser.username} - ${db.currentUser.role}`;
         applyRolePermissions();
         pullFromGoogleSheets(true);
+        startAutoSyncEveryMinute();
       }
       renderAllSections();
     });

@@ -6,6 +6,7 @@
   <title>TREND MAN ERP - نظام إدارة مصنع الملابس الجاهزة المتكامل</title>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --bg-main: #09090b;
@@ -787,7 +788,13 @@
         <div class="panel">
           <div class="panel-header">
             <span class="panel-title">إدارة العملاء وكشوف الحساب</span>
-            <button class="btn btn-gold btn-sm" onclick="openCustomerFormModal()">+ إضافة عميل جديد</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <button class="btn btn-gold btn-sm" onclick="openCustomerFormModal()">+ إضافة عميل جديد</button>
+              <label class="btn btn-outline-gold btn-sm" style="margin:0; cursor:pointer;">
+                📥 استيراد عملاء وحركات من Excel (ضبط تاريخ تلقائي)
+                <input type="file" id="custExcelImportInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleCustomerExcelImport(this)">
+              </label>
+            </div>
           </div>
           <div class="table-container">
             <table>
@@ -795,6 +802,7 @@
                 <tr>
                   <th>كود العميل</th>
                   <th>اسم العميل</th>
+                  <th>المسؤول</th>
                   <th>رقم الموبايل</th>
                   <th>العنوان</th>
                   <th>إجمالي الفواتير</th>
@@ -820,7 +828,11 @@
             </div>
             <div class="form-group">
               <label>اسم العميل</label>
-              <select id="custTxCustomer" class="form-control"></select>
+              <select id="custTxCustomer" class="form-control" onchange="syncCustomerResponsibleToTx()"></select>
+            </div>
+            <div class="form-group">
+              <label>المسؤول</label>
+              <input type="text" id="custTxResponsible" class="form-control" placeholder="اسم المسؤول">
             </div>
             <div class="form-group">
               <label>رقم الموديل</label>
@@ -864,6 +876,7 @@
                 <tr>
                   <th>التاريخ</th>
                   <th>العميل</th>
+                  <th>المسؤول</th>
                   <th>الموديل</th>
                   <th>العدد</th>
                   <th>السعر</th>
@@ -1402,15 +1415,15 @@
     const DEFAULT_DB = {
       currentUser: null,
       customers: [
-        { code: 'CUST-101', name: 'محلات النجم للملابس', phone: '01011223344', address: 'القاهرة - العتبة' },
-        { code: 'CUST-102', name: 'بوتيك رويال مان', phone: '01122334455', address: 'الجيزة - فيصل' },
-        { code: 'CUST-103', name: 'شركة الأناقة العصرية', phone: '01233445566', address: 'الإسكندرية - المنشية' }
+        { code: 'CUST-101', name: 'محلات النجم للملابس', responsible: 'أحمد حسن', phone: '01011223344', address: 'القاهرة - العتبة' },
+        { code: 'CUST-102', name: 'بوتيك رويال مان', responsible: 'محمد سمير', phone: '01122334455', address: 'الجيزة - فيصل' },
+        { code: 'CUST-103', name: 'شركة الأناقة العصرية', responsible: 'محمود عادل', phone: '01233445566', address: 'الإسكندرية - المنشية' }
       ],
       customerTransactions: [
-        { date: '2025-01-05', customer: 'محلات النجم للملابس', model: 'TM-101', qty: 100, price: 350, status: 'بيع', payment: 0, ret: 0, invoice: 35000, notes: 'تسليم طلبية أولى' },
-        { date: '2025-01-10', customer: 'محلات النجم للملابس', model: '', qty: 0, price: 0, status: 'دفعة', payment: 15000, ret: 0, invoice: 0, notes: 'دفعة نقدية' },
-        { date: '2025-01-12', customer: 'بوتيك رويال مان', model: 'TM-102', qty: 80, price: 420, status: 'بيع', payment: 0, ret: 0, invoice: 33600, notes: 'شحنة فرع فيصل' },
-        { date: '2025-01-15', customer: 'بوتيك رويال مان', model: 'TM-102', qty: 5, price: 420, status: 'مرتجع', payment: 0, ret: 2100, invoice: 0, notes: 'مرتجع مقاسات' }
+        { date: '2025-01-05', customer: 'محلات النجم للملابس', responsible: 'أحمد حسن', model: 'TM-101', qty: 100, price: 350, status: 'بيع', payment: 0, ret: 0, invoice: 35000, notes: 'تسليم طلبية أولى' },
+        { date: '2025-01-10', customer: 'محلات النجم للملابس', responsible: 'أحمد حسن', model: '', qty: 0, price: 0, status: 'دفعة', payment: 15000, ret: 0, invoice: 0, notes: 'دفعة نقدية' },
+        { date: '2025-01-12', customer: 'بوتيك رويال مان', responsible: 'محمد سمير', model: 'TM-102', qty: 80, price: 420, status: 'بيع', payment: 0, ret: 0, invoice: 33600, notes: 'شحنة فرع فيصل' },
+        { date: '2025-01-15', customer: 'بوتيك رويال مان', responsible: 'محمد سمير', model: 'TM-102', qty: 5, price: 420, status: 'مرتجع', payment: 0, ret: 2100, invoice: 0, notes: 'مرتجع مقاسات' }
       ],
       fabricSuppliers: [
         { date: '2025-01-02', supplier: 'شركة النيل للغزل والنسيج', statement: 'قماش جبردين تركي قطن 100%', meters: 500, list: 110, final: 100, discount: 1000, paid: 35000 }
@@ -1521,13 +1534,14 @@
             db.customers = d['العملاء'].map(r => ({
               code: r['كود العميل'],
               name: r['اسم العميل'],
+              responsible: r['المسؤول'] || '',
               phone: r['رقم الموبايل'],
               address: r['العنوان']
             }));
           }
           if (d['حركات_العملاء'] && d['حركات_العملاء'].length) {
             db.customerTransactions = d['حركات_العملاء'].map(r => ({
-              date: String(r['التاريخ'] || '').slice(0, 10),
+              date: normalizeSmartDate(r['التاريخ'] || ''),
               customer: r['اسم العميل'],
               model: r['رقم الموديل'],
               qty: Number(r['العدد'] || 0),
@@ -1596,14 +1610,31 @@
       document.querySelectorAll('.menu-link').forEach(item => item.classList.remove('active'));
       if (linkEl) {
         linkEl.classList.add('active');
-        document.getElementById('activeViewTitle').textContent = linkEl.textContent.trim();
       }
-      document.getElementById('appSidebar').classList.remove('open');
-      if (viewName === 'analytics') drawAnnualChart();
+      const titleEl = document.getElementById('activeViewTitle');
+      if (titleEl && linkEl) {
+        titleEl.textContent = linkEl.textContent.trim();
+      }
+      const sb = document.getElementById('appSidebar');
+      if (sb) sb.classList.remove('open');
+      if (viewName === 'analytics') {
+        setTimeout(drawAnnualChart, 50);
+      }
     }
 
     function toggleSidebar() {
-      document.getElementById('appSidebar').classList.toggle('open');
+      const sb = document.getElementById('appSidebar');
+      if (sb) sb.classList.toggle('open');
+    }
+
+    function openAppModal(heading, bodyHtml) {
+      document.getElementById('modalHeading').textContent = heading;
+      document.getElementById('modalContent').innerHTML = bodyHtml;
+      document.getElementById('appModal').classList.add('show');
+    }
+
+    function closeAppModal() {
+      document.getElementById('appModal').classList.remove('show');
     }
 
     function initializeDefaultDates() {
@@ -1614,14 +1645,254 @@
       });
     }
 
-    function openAppModal(title, htmlBody) {
-      document.getElementById('modalHeading').textContent = title;
-      document.getElementById('modalContent').innerHTML = htmlBody;
-      document.getElementById('appModal').classList.add('show');
+    /* ==================== SMART DATE & EXCEL IMPORT ENGINE ==================== */
+    function isValidYMD(year, month, day) {
+      if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+      const check = new Date(Date.UTC(year, month - 1, day));
+      return (
+        check.getUTCFullYear() === year &&
+        check.getUTCMonth() === month - 1 &&
+        check.getUTCDate() === day
+      );
     }
 
-    function closeAppModal() {
-      document.getElementById('appModal').classList.remove('show');
+    function normalizeSmartDate(rawVal) {
+      if (rawVal === null || rawVal === undefined || rawVal === '') return '';
+
+      if (rawVal instanceof Date && !isNaN(rawVal.getTime())) {
+        const y = rawVal.getUTCFullYear();
+        const m = String(rawVal.getUTCMonth() + 1).padStart(2, '0');
+        const d = String(rawVal.getUTCDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      const numericCandidate = typeof rawVal === 'number'
+        ? rawVal
+        : (/^\d+(\.\d+)?$/.test(String(rawVal).trim()) ? Number(String(rawVal).trim()) : NaN);
+
+      if (!isNaN(numericCandidate) && numericCandidate > 20000 && numericCandidate < 80000) {
+        const utcDays = Math.floor(numericCandidate - 25569);
+        const dt = new Date(utcDays * 86400 * 1000);
+        const y = dt.getUTCFullYear();
+        const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+        const d = String(dt.getUTCDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      const arabicMap = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9' };
+      let str = String(rawVal).replace(/[٠-٩]/g, ch => arabicMap[ch]).trim();
+      if (!str) return '';
+
+      str = str.split(/[T\s]+/)[0];
+      const cleaned = str.replace(/[./]/g, '-');
+
+      let match = cleaned.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (match) {
+        const year = Number(match[1]);
+        const month = Number(match[2]);
+        const day = Number(match[3]);
+        if (isValidYMD(year, month, day)) {
+          return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        }
+      }
+
+      match = cleaned.match(/^(\d{1,2})-(\d{1,2})-(\d{2,4})$/);
+      if (match) {
+        let p1 = Number(match[1]);
+        let p2 = Number(match[2]);
+        let year = Number(match[3]);
+        if (year < 100) year += year < 70 ? 2000 : 1900;
+
+        let day, month;
+        if (p2 > 12 && p1 <= 12) {
+          month = p1;
+          day = p2;
+        } else {
+          day = p1;
+          month = p2;
+        }
+
+        if (isValidYMD(year, month, day)) {
+          return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        }
+        if (isValidYMD(year, day, month)) {
+          return `${year}-${String(day).padStart(2, '0')}-${String(month).padStart(2, '0')}`;
+        }
+      }
+
+      const parsedMs = Date.parse(str);
+      if (!isNaN(parsedMs)) {
+        const dt = new Date(parsedMs);
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const d = String(dt.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      return str;
+    }
+
+    function autoNormalizeRowDates(row) {
+      const copy = { ...row };
+      Object.keys(copy).forEach(key => {
+        const val = copy[key];
+        if (/تاريخ|date/i.test(key.trim()) || (typeof val === 'number' && val > 25000 && val < 70000)) {
+          copy[key] = normalizeSmartDate(val);
+        }
+      });
+      return copy;
+    }
+
+    function pickField(row, candidates) {
+      for (const cand of candidates) {
+        const foundKey = Object.keys(row).find(k => k.trim().toLowerCase() === cand.toLowerCase());
+        if (foundKey !== undefined && row[foundKey] !== '') return row[foundKey];
+      }
+      return '';
+    }
+
+    function handleCustomerExcelImport(inputEl, targetCustomerName = null, targetResponsible = '') {
+      const file = inputEl && inputEl.files && inputEl.files[0];
+      if (!file) return;
+      if (typeof XLSX === 'undefined') {
+        alert('مكتبة قراءة الإكسل غير محملة حالياً، تأكد من الاتصال بالإنترنت.');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = async function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array', cellDates: false });
+          const sheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: true });
+          const rows = rawRows.map(autoNormalizeRowDates);
+
+          let addedCustomers = 0;
+          let addedTx = 0;
+          const sheetSyncPromises = [];
+
+          rows.forEach(r => {
+            const custName = String(targetCustomerName || pickField(r, ['اسم العميل', 'العميل', 'customer', 'name']) || '').trim();
+            const responsible = String(pickField(r, ['المسؤول', 'مسؤول', 'المندوب', 'responsible', 'manager']) || targetResponsible || '').trim();
+            const phone = String(pickField(r, ['رقم الموبايل', 'الموبايل', 'الهاتف', 'phone', 'mobile']) || '').trim();
+            const address = String(pickField(r, ['العنوان', 'address']) || '').trim();
+            const code = String(pickField(r, ['كود العميل', 'الكود', 'code']) || ('CUST-' + (101 + db.customers.length))).trim();
+
+            if (custName) {
+              const existingCust = db.customers.find(c => c.name === custName);
+              if (!existingCust) {
+                const newCust = {
+                  code,
+                  name: custName,
+                  responsible,
+                  phone,
+                  address
+                };
+                db.customers.push(newCust);
+                addedCustomers++;
+                sheetSyncPromises.push(
+                  syncActionToSheet('addRow', {
+                    sheet: 'العملاء',
+                    row: {
+                      'كود العميل': newCust.code,
+                      'اسم العميل': newCust.name,
+                      'المسؤول': newCust.responsible,
+                      'رقم الموبايل': newCust.phone,
+                      'العنوان': newCust.address
+                    }
+                  })
+                );
+              } else if (responsible && !existingCust.responsible) {
+                existingCust.responsible = responsible;
+              }
+            }
+
+            const rawDate = pickField(r, ['التاريخ', 'تاريخ', 'date']);
+            const txDate = rawDate ? normalizeSmartDate(rawDate) : new Date().toISOString().split('T')[0];
+            const model = String(pickField(r, ['رقم الموديل', 'الموديل', 'model', 'code_model']) || '').trim();
+            const qty = Number(pickField(r, ['العدد', 'الكمية', 'qty', 'quantity']) || 0);
+            const price = Number(pickField(r, ['السعر', 'price']) || 0);
+            let status = String(pickField(r, ['الحالة', 'النوع', 'status']) || '').trim();
+            let payment = Number(pickField(r, ['دفعة', 'المدفوع', 'payment']) || 0);
+            let ret = Number(pickField(r, ['مرتجع', 'المرتجع', 'return', 'ret']) || 0);
+            let invoice = Number(pickField(r, ['فاتورة', 'الفاتورة', 'invoice']) || 0);
+            const notes = String(pickField(r, ['ملاحظات', 'البيان', 'notes']) || '').trim();
+
+            if (!status) {
+              if (payment > 0) status = 'دفعة';
+              else if (ret > 0) status = 'مرتجع';
+              else if (invoice > 0 || qty > 0) status = 'بيع';
+            }
+
+            if (status === 'بيع' && !invoice && qty && price) invoice = qty * price;
+            if (status === 'مرتجع' && !ret && qty && price) ret = qty * price;
+
+            if (custName && (status || invoice || ret || payment || qty)) {
+              const txEntry = {
+                date: txDate,
+                customer: custName,
+                responsible,
+                model: status === 'دفعة' ? '' : model,
+                qty,
+                price,
+                status: status || 'بيع',
+                payment,
+                ret,
+                invoice,
+                notes
+              };
+              db.customerTransactions.push(txEntry);
+              addedTx++;
+
+              sheetSyncPromises.push(
+                syncActionToSheet('addRow', {
+                  sheet: 'حركات_العملاء',
+                  row: {
+                    'التاريخ': txDate,
+                    'اسم العميل': custName,
+                    'المسؤول': responsible,
+                    'رقم الموديل': txEntry.model,
+                    'العدد': qty,
+                    'السعر': price,
+                    'الحالة (بيع/مرتجع/دفعة)': txEntry.status,
+                    'دفعة': payment,
+                    'مرتجع': ret,
+                    'فاتورة': invoice,
+                    'الإجمالي': invoice - ret - payment,
+                    'ملاحظات': notes
+                  }
+                })
+              );
+            }
+          });
+
+          persistState();
+          renderAllSections();
+          closeAppModal();
+
+          if (sheetSyncPromises.length > 0) {
+            await Promise.allSettled(sheetSyncPromises);
+          }
+
+          notify(`تم الاستيراد وضبط التواريخ وإرسالها للشيت: ${addedCustomers} عميل و ${addedTx} حركة ✅`);
+        } catch (err) {
+          console.error(err);
+          alert('حدث خطأ أثناء قراءة ملف الإكسل.');
+        } finally {
+          inputEl.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function syncCustomerResponsibleToTx() {
+      const custName = document.getElementById('custTxCustomer').value;
+      const found = db.customers.find(c => c.name === custName);
+      const respInput = document.getElementById('custTxResponsible');
+      if (respInput && found) {
+        respInput.value = found.responsible || '';
+      }
     }
 
     /* ==================== SECTION 1: CUSTOMERS ==================== */
@@ -1638,24 +1909,45 @@
       const cust = editing ? db.customers[index] : {
         code: 'CUST-' + (101 + db.customers.length),
         name: '',
+        responsible: '',
         phone: '',
         address: ''
       };
-      openAppModal(editing ? 'تعديل بيانات العميل' : 'إضافة عميل جديد', `
+      openAppModal(editing ? 'تعديل بيانات العميل' : 'إضافة عميل جديد واستيراد بياناته من Excel', `
         <div class="grid-2">
           <div class="form-group"><label>كود العميل</label><input id="modalCustCode" class="form-control" value="${cust.code}"></div>
           <div class="form-group"><label>اسم العميل</label><input id="modalCustName" class="form-control" value="${cust.name}"></div>
+          <div class="form-group"><label>المسؤول</label><input id="modalCustResponsible" class="form-control" value="${cust.responsible || ''}" placeholder="اسم المسؤول"></div>
           <div class="form-group"><label>رقم الموبايل</label><input id="modalCustPhone" class="form-control" value="${cust.phone}"></div>
           <div class="form-group"><label>العنوان</label><input id="modalCustAddress" class="form-control" value="${cust.address}"></div>
+          <div class="form-group">
+            <label>استيراد داتا من شيت إكسل (تاريخ تلقائي)</label>
+            <input type="file" id="modalCustExcelFile" class="form-control" accept=".xlsx,.xls,.csv">
+          </div>
         </div>
-        <button class="btn btn-gold" onclick="submitCustomerForm(${index})">حفظ بيانات العميل</button>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
+          <button class="btn btn-gold" onclick="submitCustomerForm(${index})">حفظ بيانات العميل</button>
+          <button class="btn btn-outline-gold" onclick="importFromCustomerModal()">📥 حفظ واستيراد شيت الإكسل الآن</button>
+        </div>
       `);
+    }
+
+    function importFromCustomerModal() {
+      const nameVal = document.getElementById('modalCustName').value.trim();
+      const respVal = document.getElementById('modalCustResponsible').value.trim();
+      const fileInput = document.getElementById('modalCustExcelFile');
+      if (!fileInput || !fileInput.files || !fileInput.files[0]) {
+        alert('يرجى اختيار ملف إكسل أولاً');
+        return;
+      }
+      handleCustomerExcelImport(fileInput, nameVal || null, respVal);
     }
 
     function submitCustomerForm(index) {
       const payload = {
         code: document.getElementById('modalCustCode').value.trim(),
         name: document.getElementById('modalCustName').value.trim(),
+        responsible: document.getElementById('modalCustResponsible').value.trim(),
         phone: document.getElementById('modalCustPhone').value.trim(),
         address: document.getElementById('modalCustAddress').value.trim()
       };
@@ -1672,6 +1964,7 @@
           row: {
             'كود العميل': payload.code,
             'اسم العميل': payload.name,
+            'المسؤول': payload.responsible,
             'رقم الموبايل': payload.phone,
             'العنوان': payload.address
           }
@@ -1692,8 +1985,11 @@
     }
 
     function saveCustomerTransaction() {
-      const date = document.getElementById('custTxDate').value;
+      const rawDate = document.getElementById('custTxDate').value;
+      const date = normalizeSmartDate(rawDate) || new Date().toISOString().split('T')[0];
       const customer = document.getElementById('custTxCustomer').value;
+      const custObj = db.customers.find(c => c.name === customer);
+      const responsible = (document.getElementById('custTxResponsible').value || (custObj && custObj.responsible) || '').trim();
       const model = document.getElementById('custTxModel').value;
       const status = document.getElementById('custTxStatus').value;
       const qty = Number(document.getElementById('custTxQty').value || 0);
@@ -1709,6 +2005,7 @@
       const entry = {
         date,
         customer,
+        responsible,
         model: status === 'دفعة' ? '' : model,
         qty,
         price,
@@ -1725,6 +2022,7 @@
         row: {
           'التاريخ': date,
           'اسم العميل': customer,
+          'المسؤول': responsible,
           'رقم الموديل': entry.model,
           'العدد': qty,
           'السعر': price,
@@ -1750,7 +2048,7 @@
     }
 
     function showCustomerStatement(customerName) {
-      const cust = db.customers.find(c => c.name === customerName) || { name: customerName, phone: '-', address: '-' };
+      const cust = db.customers.find(c => c.name === customerName) || { name: customerName, responsible: '-', phone: '-', address: '-' };
       const txs = db.customerTransactions.filter(t => t.customer === customerName);
       let runningBalance = 0;
 
@@ -1759,7 +2057,8 @@
         runningBalance += netImpact;
         return `
           <tr>
-            <td>${t.date}</td>
+            <td>${normalizeSmartDate(t.date)}</td>
+            <td>${t.responsible || cust.responsible || '-'}</td>
             <td>${t.model || '-'}</td>
             <td>${t.qty || 0}</td>
             <td>${t.price ? formatMoney(t.price) : '-'}</td>
@@ -1782,6 +2081,7 @@
             </div>
             <div style="font-size:13px; text-align:left;">
               <div><strong>اسم العميل:</strong> ${cust.name}</div>
+              <div><strong>المسؤول:</strong> ${cust.responsible || '-'}</div>
               <div><strong>رقم الموبايل:</strong> ${cust.phone || '-'}</div>
               <div><strong>العنوان:</strong> ${cust.address || '-'}</div>
             </div>
@@ -1791,6 +2091,7 @@
               <thead>
                 <tr>
                   <th>التاريخ</th>
+                  <th>المسؤول</th>
                   <th>رقم الموديل</th>
                   <th>العدد</th>
                   <th>السعر</th>
@@ -1802,7 +2103,7 @@
                   <th>ملاحظات</th>
                 </tr>
               </thead>
-              <tbody>${rowsHtml || '<tr><td colspan="10">لا توجد حركات مسجلة لهذا العميل</td></tr>'}</tbody>
+              <tbody>${rowsHtml || '<tr><td colspan="11">لا توجد حركات مسجلة لهذا العميل</td></tr>'}</tbody>
             </table>
           </div>
           <div style="margin-top:16px; text-align:left; font-size:16px; font-weight:900; color:#111827;">
@@ -1824,12 +2125,9 @@
       }
       const formattedPhone = digits.startsWith('0') ? '2' + digits : digits;
       const text = encodeURIComponent(
-        `مرحباً ${customerName}،
-` +
-        `نرسل لحضرتكم كشف حسابكم لدى شركة TREND MAN.
-` +
-        `الرصيد النهائي: ${Number(balance || 0).toLocaleString('ar-EG')} ج.م
-` +
+        `مرحباً ${customerName}،\n` +
+        `نرسل لحضرتكم كشف حسابكم لدى شركة TREND MAN.\n` +
+        `الرصيد النهائي: ${Number(balance || 0).toLocaleString('ar-EG')} ج.م\n` +
         `شكراً لتعاونكم معنا.`
       );
       window.open(`https://wa.me/${formattedPhone}?text=${text}`, '_blank');
@@ -1852,6 +2150,7 @@
           <tr>
             <td>${c.code}</td>
             <td><strong>${c.name}</strong></td>
+            <td>${c.responsible || '-'}</td>
             <td>${c.phone}</td>
             <td>${c.address}</td>
             <td>${formatMoney(sumInv)}</td>
@@ -1868,14 +2167,19 @@
         `;
         selectCust.innerHTML += `<option value="${c.name}">${c.name}</option>`;
       });
+      syncCustomerResponsibleToTx();
 
       const txTbody = document.getElementById('custTxTbody');
       txTbody.innerHTML = db.customerTransactions.map((t, idx) => {
         const total = Number(t.invoice || 0) - Number(t.ret || 0) - Number(t.payment || 0);
+        const normDate = normalizeSmartDate(t.date);
+        const custObj = db.customers.find(c => c.name === t.customer);
+        const respName = t.responsible || (custObj && custObj.responsible) || '-';
         return `
           <tr>
-            <td>${t.date}</td>
+            <td>${normDate}</td>
             <td><strong>${t.customer}</strong></td>
+            <td>${respName}</td>
             <td>${t.model || '-'}</td>
             <td>${t.qty}</td>
             <td>${formatMoney(t.price)}</td>
@@ -2704,665 +3008,6 @@
     }
 
 
-    // TREND MAN ERP Module Reference Line #0001: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0002: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0003: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0004: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0005: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0006: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0007: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0008: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0009: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0010: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0011: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0012: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0013: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0014: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0015: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0016: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0017: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0018: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0019: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0020: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0021: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0022: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0023: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0024: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0025: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0026: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0027: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0028: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0029: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0030: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0031: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0032: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0033: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0034: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0035: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0036: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0037: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0038: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0039: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0040: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0041: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0042: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0043: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0044: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0045: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0046: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0047: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0048: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0049: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0050: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0051: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0052: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0053: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0054: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0055: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0056: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0057: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0058: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0059: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0060: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0061: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0062: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0063: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0064: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0065: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0066: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0067: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0068: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0069: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0070: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0071: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0072: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0073: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0074: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0075: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0076: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0077: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0078: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0079: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0080: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0081: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0082: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0083: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0084: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0085: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0086: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0087: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0088: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0089: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0090: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0091: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0092: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0093: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0094: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0095: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0096: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0097: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0098: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0099: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0100: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0101: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0102: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0103: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0104: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0105: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0106: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0107: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0108: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0109: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0110: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0111: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0112: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0113: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0114: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0115: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0116: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0117: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0118: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0119: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0120: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0121: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0122: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0123: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0124: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0125: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0126: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0127: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0128: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0129: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0130: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0131: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0132: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0133: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0134: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0135: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0136: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0137: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0138: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0139: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0140: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0141: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0142: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0143: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0144: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0145: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0146: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0147: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0148: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0149: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0150: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0151: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0152: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0153: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0154: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0155: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0156: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0157: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0158: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0159: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0160: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0161: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0162: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0163: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0164: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0165: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0166: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0167: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0168: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0169: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0170: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0171: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0172: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0173: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0174: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0175: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0176: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0177: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0178: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0179: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0180: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0181: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0182: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0183: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0184: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0185: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0186: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0187: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0188: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0189: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0190: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0191: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0192: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0193: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0194: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0195: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0196: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0197: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0198: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0199: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0200: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0201: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0202: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0203: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0204: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0205: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0206: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0207: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0208: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0209: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0210: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0211: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0212: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0213: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0214: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0215: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0216: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0217: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0218: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0219: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0220: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0221: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0222: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0223: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0224: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0225: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0226: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0227: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0228: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0229: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0230: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0231: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0232: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0233: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0234: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0235: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0236: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0237: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0238: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0239: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0240: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0241: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0242: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0243: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0244: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0245: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0246: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0247: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0248: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0249: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0250: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0251: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0252: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0253: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0254: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0255: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0256: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0257: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0258: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0259: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0260: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0261: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0262: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0263: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0264: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0265: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0266: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0267: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0268: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0269: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0270: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0271: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0272: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0273: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0274: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0275: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0276: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0277: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0278: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0279: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0280: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0281: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0282: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0283: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0284: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0285: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0286: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0287: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0288: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0289: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0290: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0291: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0292: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0293: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0294: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0295: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0296: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0297: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0298: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0299: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0300: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0301: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0302: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0303: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0304: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0305: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0306: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0307: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0308: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0309: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0310: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0311: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0312: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0313: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0314: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0315: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0316: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0317: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0318: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0319: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0320: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0321: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0322: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0323: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0324: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0325: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0326: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0327: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0328: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0329: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0330: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0331: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0332: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0333: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0334: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0335: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0336: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0337: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0338: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0339: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0340: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0341: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0342: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0343: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0344: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0345: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0346: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0347: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0348: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0349: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0350: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0351: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0352: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0353: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0354: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0355: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0356: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0357: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0358: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0359: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0360: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0361: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0362: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0363: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0364: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0365: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0366: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0367: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0368: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0369: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0370: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0371: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0372: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0373: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0374: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0375: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0376: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0377: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0378: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0379: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0380: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0381: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0382: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0383: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0384: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0385: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0386: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0387: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0388: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0389: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0390: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0391: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0392: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0393: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0394: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0395: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0396: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0397: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0398: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0399: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0400: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0401: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0402: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0403: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0404: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0405: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0406: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0407: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0408: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0409: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0410: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0411: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0412: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0413: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0414: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0415: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0416: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0417: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0418: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0419: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0420: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0421: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0422: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0423: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0424: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0425: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0426: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0427: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0428: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0429: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0430: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0431: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0432: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0433: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0434: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0435: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0436: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0437: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0438: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0439: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0440: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0441: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0442: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0443: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0444: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0445: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0446: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0447: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0448: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0449: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0450: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0451: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0452: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0453: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0454: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0455: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0456: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0457: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0458: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0459: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0460: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0461: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0462: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0463: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0464: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0465: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0466: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0467: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0468: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0469: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0470: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0471: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0472: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0473: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0474: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0475: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0476: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0477: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0478: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0479: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0480: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0481: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0482: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0483: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0484: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0485: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0486: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0487: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0488: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0489: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0490: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0491: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0492: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0493: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0494: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0495: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0496: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0497: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0498: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0499: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0500: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0501: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0502: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0503: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0504: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0505: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0506: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0507: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0508: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0509: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0510: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0511: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0512: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0513: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0514: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0515: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0516: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0517: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0518: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0519: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0520: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0521: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0522: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0523: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0524: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0525: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0526: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0527: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0528: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0529: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0530: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0531: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0532: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0533: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0534: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0535: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0536: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0537: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0538: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0539: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0540: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0541: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0542: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0543: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0544: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0545: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0546: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0547: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0548: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0549: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0550: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0551: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0552: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0553: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0554: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0555: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0556: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0557: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0558: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0559: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0560: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0561: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0562: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0563: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0564: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0565: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0566: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0567: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0568: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0569: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0570: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0571: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0572: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0573: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0574: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0575: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0576: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0577: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0578: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0579: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0580: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0581: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0582: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0583: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0584: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0585: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0586: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0587: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0588: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0589: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0590: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0591: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0592: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0593: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0594: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0595: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0596: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0597: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0598: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0599: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0600: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0601: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0602: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0603: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0604: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0605: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0606: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0607: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0608: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0609: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0610: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0611: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0612: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0613: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0614: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0615: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0616: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0617: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0618: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0619: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0620: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0621: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0622: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0623: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0624: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0625: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0626: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0627: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0628: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0629: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0630: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0631: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0632: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0633: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0634: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0635: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0636: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0637: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0638: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0639: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0640: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0641: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0642: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0643: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0644: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0645: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0646: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0647: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0648: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0649: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0650: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0651: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0652: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0653: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0654: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0655: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0656: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0657: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0658: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
-    // TREND MAN ERP Module Reference Line #0659: Full client, supplier, model, cutting, sewing, ironing, payroll, archive, inventory, analytics & RBAC logic active.
     function renderAllSections() {
       renderModelsSection();
       renderCustomersSection();
@@ -3523,6 +3168,17 @@
       notify('تم تحديث البيانات الشهرية');
     }
 
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initializeDefaultDates();
+      if (db.currentUser) {
+        document.getElementById('loginScreen').style.display = 'none';
+        document.getElementById('appShell').style.display = 'block';
+        document.getElementById('currentUserBadge').textContent = `${db.currentUser.username} - ${db.currentUser.role}`;
+        applyRolePermissions();
+      }
+      renderAllSections();
+    });
   </script>
 </body>
 </html>
